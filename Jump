@@ -1,0 +1,148 @@
+local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Player = game.Players.LocalPlayer
+
+if CoreGui:FindFirstChild("ZinxyHubV3") then CoreGui.ZinxyHubV3:Destroy() end
+
+local sg = Instance.new("ScreenGui", CoreGui)
+sg.Name = "ZinxyHubV3"
+
+local State = {
+    walkSpeed = 55, stealSpeed = 29, jumpPower = 50,
+    hitboxSize = 15, spinSpeed = 100, stealMode = false,
+    hitboxEnabled = false, autoBat = false, infJump = false, spinBot = false
+}
+
+-- Smooth Draggable UI
+local function MakeDraggable(gui)
+    local dragging, dragStart, startPos
+    gui.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true; dragStart = input.Position; startPos = gui.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            gui.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+    end)
+end
+
+-- Full RGB UI Setup
+local G = Instance.new("TextButton", sg)
+G.Size = UDim2.new(0, 30, 0, 30); G.Position = UDim2.new(0, 10, 0, 10)
+G.BackgroundColor3 = Color3.fromRGB(0,0,0); G.Text = "Z"; G.Font = Enum.Font.LuckiestGuy; G.TextSize = 18
+Instance.new("UICorner", G).CornerRadius = UDim.new(1,0); MakeDraggable(G)
+local GStroke = Instance.new("UIStroke", G); GStroke.Thickness = 2; GStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+local Main = Instance.new("Frame", sg)
+Main.Size = UDim2.new(0, 115, 0, 260); Main.Position = UDim2.new(0, 50, 0, 10)
+Main.BackgroundColor3 = Color3.fromRGB(15, 15, 15); Main.BorderSizePixel = 0
+Instance.new("UICorner", Main); MakeDraggable(Main)
+
+local Title = Instance.new("TextLabel", Main)
+Title.Size = UDim2.new(1, 0, 0, 30); Title.BackgroundTransparency = 1
+Title.Text = "Zinxy Hub V3 | Duel"; Title.Font = Enum.Font.GothamBold; Title.TextSize = 10
+
+local Content = Instance.new("Frame", Main)
+Content.Size = UDim2.new(1, 0, 1, -35); Content.Position = UDim2.new(0, 0, 0, 35); Content.BackgroundTransparency = 1
+
+local RGB_Strokes = {}
+local function Row(txt, y, key, isBtn)
+    local obj
+    if isBtn then
+        obj = Instance.new("TextButton", Content)
+        obj.Size = UDim2.new(1, -10, 0, 18); obj.Position = UDim2.new(0, 5, 0, y)
+        obj.BackgroundColor3 = Color3.fromRGB(30, 30, 30); obj.Text = txt..": OFF"
+        obj.Font = Enum.Font.GothamBold; obj.TextSize = 8; obj.TextColor3 = Color3.new(1,1,1)
+        obj.MouseButton1Click:Connect(function()
+            State[key] = not State[key]
+            obj.Text = txt..(State[key] and ": ON" or ": OFF")
+        end)
+    else
+        obj = Instance.new("TextBox", Content)
+        obj.Size = UDim2.new(1, -10, 0, 16); obj.Position = UDim2.new(0, 5, 0, y)
+        obj.BackgroundColor3 = Color3.fromRGB(20, 20, 20); obj.Text = txt..":"..State[key]
+        obj.Font = Enum.Font.Gotham; obj.TextSize = 8; obj.TextColor3 = Color3.fromRGB(200, 200, 200)
+        obj.FocusLost:Connect(function() 
+            local val = tonumber(obj.Text:match("%d+"))
+            if val then State[key] = val; obj.Text = txt..":"..val end
+        end)
+    end
+    Instance.new("UICorner", obj)
+    local s = Instance.new("UIStroke", obj); s.Thickness = 1.8; s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    table.insert(RGB_Strokes, s)
+end
+
+Row("SPD", 0, "walkSpeed", false); Row("STL", 20, "stealSpeed", false); Row("JMP", 40, "jumpPower", false)
+Row("HBX", 60, "hitboxSize", false); Row("SPN", 80, "spinSpeed", false); Row("STEAL", 105, "stealMode", true)
+Row("HITBOX", 125, "hitboxEnabled", true); Row("AUTO BAT", 145, "autoBat", true)
+Row("JUMP", 165, "infJump", true); Row("SPIN", 185, "spinBot", true)
+
+local AuraCircle = Instance.new("Part", workspace)
+AuraCircle.Shape = Enum.PartType.Cylinder; AuraCircle.Material = Enum.Material.Neon; AuraCircle.Transparency = 1
+AuraCircle.CanCollide = false; AuraCircle.Anchored = true; AuraCircle.Size = Vector3.new(0.2, 24, 24)
+
+--- Advanced Systems ---
+RunService.Heartbeat:Connect(function()
+    local char = Player.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local bat = char and (char:FindFirstChild("Bat") or Player.Backpack:FindFirstChild("Bat"))
+    
+    if hrp and hum then
+        -- Spin Logic (Anti-Shake)
+        if State.spinBot then
+            hum.AutoRotate = false
+            hrp.RotVelocity = Vector3.new(0, State.spinSpeed, 0)
+        else
+            hum.AutoRotate = true
+        end
+
+        -- Smooth Movement (No Lag-Back)
+        if hum.MoveDirection.Magnitude > 0 then
+            local speed = State.stealMode and State.stealSpeed or State.walkSpeed
+            hrp.Velocity = Vector3.new(hum.MoveDirection.X * speed, hrp.Velocity.Y, hum.MoveDirection.Z * speed)
+        end
+
+        -- RGB Rainbow Color Cycle
+        local clr = Color3.fromHSV(tick() % 5 / 5, 1, 1)
+        Title.TextColor3 = clr; G.TextColor3 = clr; GStroke.Color = clr; AuraCircle.Color = clr
+        for _, s in pairs(RGB_Strokes) do s.Color = clr end
+
+        -- Combat & Hitboxes
+        if State.autoBat and bat then
+            AuraCircle.Transparency = 0.85; AuraCircle.CFrame = hrp.CFrame * CFrame.new(0, -2.8, 0) * CFrame.Angles(0, 0, math.rad(90))
+            if bat.Parent ~= char then bat.Parent = char end
+            bat:Activate()
+            
+            for _, p in pairs(game.Players:GetPlayers()) do
+                if p ~= Player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                    local targetHrp = p.Character.HumanoidRootPart
+                    if State.hitboxEnabled then
+                        targetHrp.Size = Vector3.new(State.hitboxSize, State.hitboxSize, State.hitboxSize)
+                        targetHrp.Transparency = 0.75; targetHrp.Color = clr; targetHrp.CanCollide = false
+                    end
+                    if (hrp.Position - targetHrp.Position).Magnitude < 12 then
+                        firetouchinterest(bat.Handle, targetHrp, 0); firetouchinterest(bat.Handle, targetHrp, 1)
+                    end
+                end
+            end
+        else
+            AuraCircle.Transparency = 1
+        end
+    end
+end)
+
+UIS.JumpRequest:Connect(function()
+    if State.infJump and Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
+        Player.Character.HumanoidRootPart.Velocity = Vector3.new(Player.Character.HumanoidRootPart.Velocity.X, State.jumpPower, Player.Character.HumanoidRootPart.Velocity.Z)
+    end
+end)
+
+G.MouseButton1Click:Connect(function() Main.Visible = not Main.Visible end)
